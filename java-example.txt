@@ -1,0 +1,164 @@
+/**
+ * SISTEMA DE INTERAÇÃO EVOLUTIVO (SIE)
+ * Etapa I: Era Medieval (Skyrim)
+ * Desenvolvedor: Alex Farias de Abreu Nabo
+ */
+
+// ==========================================
+// 1. A Interface do Mediador
+// ==========================================
+public interface MediatorLoja {
+    void notificar(ComponenteUI remetente, String evento, Object contexto);
+}
+
+// ==========================================
+// 2. Classe Base dos Componentes
+// ==========================================
+public abstract class ComponenteUI {
+    protected MediatorLoja mediator;
+
+    public ComponenteUI(MediatorLoja mediator) {
+        this.mediator = mediator;
+    }
+}
+
+// ==========================================
+// 3. Componentes Sensores e de Ação
+// ==========================================
+public class ListaItens extends ComponenteUI {
+    private String itemSelecionado;
+
+    public ListaItens(MediatorLoja mediator) {
+        super(mediator);
+    }
+
+    public void selecionarItem(String item) {
+        this.itemSelecionado = item;
+        System.out.println("[UI] Item selecionado na forja: " + item);
+        // O componente apenas avisa que algo aconteceu, não toma decisões.
+        mediator.notificar(this, "itemSelecionado", item);
+    }
+
+    public String getItemSelecionado() {
+        return itemSelecionado;
+    }
+}
+
+public class DisplaySeptims extends ComponenteUI {
+    private int saldo;
+
+    public DisplaySeptims(MediatorLoja mediator, int saldoInicial) {
+        super(mediator);
+        this.saldo = saldoInicial;
+    }
+
+    public int getSaldo() {
+        return saldo;
+    }
+
+    public void deduzir(int valor) {
+        this.saldo -= valor;
+        System.out.println("[UI] Ouro deduzido. Saldo atual: " + this.saldo + " Septims.");
+    }
+}
+
+public class BotaoComprar extends ComponenteUI {
+    private boolean habilitado = false;
+
+    public BotaoComprar(MediatorLoja mediator) {
+        super(mediator);
+    }
+
+    public void setHabilitado(boolean habilitado) {
+        this.habilitado = habilitado;
+        System.out.println("[UI] Botão 'Comprar' habilitado? " + (this.habilitado ? "Sim" : "Não"));
+    }
+
+    public void clicar() {
+        if (habilitado) {
+            System.out.println("[UI] Clique no botão 'Comprar' registrado.");
+            mediator.notificar(this, "cliqueComprar", null);
+        } else {
+            System.out.println("[UI] Ação negada. Botão 'Comprar' está desabilitado.");
+        }
+    }
+}
+
+// ==========================================
+// 4. O Mediador Concreto (O Ferreiro)
+// ==========================================
+public class FerreiroMediator implements MediatorLoja {
+    private ListaItens listaItens;
+    private DisplaySeptims displaySeptims;
+    private BotaoComprar botaoComprar;
+
+    // Regra de negócio simples centralizada no mediador
+    private final int PRECO_ESPADA_FERRO = 50;
+
+    public void registrarComponentes(ListaItens lista, DisplaySeptims septims, BotaoComprar botao) {
+        this.listaItens = lista;
+        this.displaySeptims = septims;
+        this.botaoComprar = botao;
+    }
+
+    @Override
+    public void notificar(ComponenteUI remetente, String evento, Object contexto) {
+        // O Mediador intercepta as notificações e orquestra a lógica
+        if (remetente == listaItens && "itemSelecionado".equals(evento)) {
+            avaliarCondicaoDeCompra();
+        } else if (remetente == botaoComprar && "cliqueComprar".equals(evento)) {
+            processarCompra();
+        }
+    }
+
+    private void avaliarCondicaoDeCompra() {
+        String item = listaItens.getItemSelecionado();
+        // Se houver item selecionado e dinheiro suficiente, habilita o botão
+        if (item != null && displaySeptims.getSaldo() >= PRECO_ESPADA_FERRO) {
+            botaoComprar.setHabilitado(true);
+        } else {
+            botaoComprar.setHabilitado(false);
+        }
+    }
+
+    private void processarCompra() {
+        System.out.println("[Ferreiro] 'Uma excelente escolha, guerreiro!'");
+        displaySeptims.deduzir(PRECO_ESPADA_FERRO);
+        botaoComprar.setHabilitado(false); // Reseta o estado do botão
+        System.out.println("[Sistema] " + listaItens.getItemSelecionado() + " adicionada ao inventário.");
+    }
+}
+
+// ==========================================
+// 5. Execução do Sistema (Client)
+// ==========================================
+public class SkyrimApp {
+    public static void main(String[] args) {
+        System.out.println("--- BEM-VINDO À FORJA DE WHITERUN ---\n");
+
+        // Inicialização do Mediador
+        FerreiroMediator ferreiro = new FerreiroMediator();
+        
+        // Criação dos componentes passando o Mediador
+        ListaItens lista = new ListaItens(ferreiro);
+        DisplaySeptims septims = new DisplaySeptims(ferreiro, 80); // Começa com 80 Septims
+        BotaoComprar botao = new BotaoComprar(ferreiro);
+
+        // Registro dos componentes no Mediador
+        ferreiro.registrarComponentes(lista, septims, botao);
+
+        // FLUXO 1: Jogador examina as mercadorias com ouro suficiente
+        System.out.println(">> AÇÃO: Jogador clica na Espada de Ferro");
+        lista.selecionarItem("Espada de Ferro");
+        System.out.println(">> AÇÃO: Jogador clica em Comprar");
+        botao.clicar();
+
+        System.out.println("\n------------------------------------------------\n");
+
+        // FLUXO 2: Jogador tenta comprar novamente, mas o ouro não é suficiente (80 - 50 = 30)
+        System.out.println(">> AÇÃO: Jogador clica em outra Espada de Ferro");
+        lista.selecionarItem("Espada de Ferro");
+        System.out.println(">> AÇÃO: Jogador clica em Comprar");
+        botao.clicar();
+    }
+}
